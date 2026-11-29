@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyServer Admin</title>
+<style>
+:root{--bg:#07070f;--card:rgba(255,255,255,.05);--bd:rgba(255,255,255,.1);--tx:#eef0ff;--mut:#8b90b0;--a:#7c5cff;--b:#00d4ff;--ok:#2ee59d;--bad:#ff4d6d;--warn:#ffb020}
+*{box-sizing:border-box;margin:0;font-family:Inter,system-ui,sans-serif}
+body{background:radial-gradient(900px 500px at 10% -10%,#2a1b7a55,transparent),radial-gradient(800px 500px at 100% 0,#00b4ff33,transparent),var(--bg);color:var(--tx);min-height:100vh;padding:16px;padding-bottom:90px}
+.grad{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;backdrop-filter:blur(14px);margin-bottom:14px}
+h1{font-size:22px;font-weight:800}h2{font-size:15px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+input,select{width:100%;background:#0d0d1d;border:1px solid var(--bd);color:var(--tx);padding:11px 12px;border-radius:12px;font-size:14px;outline:0}
+input:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 3px #7c5cff33}
+label{font-size:11px;color:var(--mut);display:block;margin:8px 0 4px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;cursor:pointer;color:#fff;padding:10px 14px;border-radius:12px;font-weight:600;font-size:13px;background:linear-gradient(135deg,var(--a),var(--b));transition:.15s}
+button:active{transform:scale(.96)}
+button.g{background:#ffffff14}button.r{background:#ff4d6d33;color:#ff8da1}button.y{background:#ffb02033;color:#ffcf6b}button.s{padding:6px 10px;font-size:12px;border-radius:9px}
+.full{width:100%;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.stat{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--bd)}
+.stat b{font-size:26px;display:block}.stat span{font-size:12px;color:var(--mut)}
+.item{padding:12px;border:1px solid var(--bd);border-radius:14px;margin-bottom:10px;background:#ffffff06}
+.key{font-family:ui-monospace,monospace;font-weight:700;font-size:14px;word-break:break-all;cursor:pointer}
+.meta{font-size:12px;color:var(--mut);margin:6px 0;line-height:1.6}
+.badge{font-size:10px;padding:3px 8px;border-radius:99px;font-weight:700;float:right}
+.unused{background:#7c5cff33;color:#b5a2ff}.active{background:#2ee59d26;color:var(--ok)}.banned{background:#ff4d6d26;color:var(--bad)}.expired{background:#ffb02026;color:var(--warn)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px;background:#0b0b18ee;backdrop-filter:blur(16px);border-top:1px solid var(--bd)}
+nav button{flex:1;background:transparent;color:var(--mut);font-size:12px}nav button.on{background:#7c5cff26;color:#fff}
+#login{max-width:360px;margin:20vh auto}
+.hide{display:none}.tok{font-family:ui-monospace,monospace;font-size:12px;background:#0d0d1d;padding:8px;border-radius:8px;word-break:break-all;margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:6px 10px;border-radius:99px;border:1px solid var(--bd);font-size:12px;cursor:pointer;color:var(--mut)}.chip.on{background:#7c5cff33;border-color:var(--a);color:#fff}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1c1c33;border:1px solid var(--bd);padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+</style></head><body>
+<div id="toast"></div>
+
+<div id="login" class="card">
+ <h1 class="grad">🔑 KeyServer</h1><p class="meta">Đăng nhập quản trị</p>
+ <input id="pw" type="password" placeholder="Mật khẩu admin" onkeydown="event.key==='Enter'&&login()">
+ <button class="full" onclick="login()">Đăng nhập</button>
+</div>
+
+<div id="app" class="hide">
+ <div class="top"><h1 class="grad">🔑 KeyServer Admin</h1><button class="g s" onclick="logout()">Thoát</button></div>
+
+ <section id="t-dash">
+  <div class="stats" id="stats"></div>
+  <div class="card"><h2>Hoạt động gần đây</h2><div id="logs" class="meta"></div></div>
+ </section>
+
+ <section id="t-keys" class="hide">
+  <div class="card"><h2>Tạo key</h2>
+   <label>Pack</label><select id="kpack"></select>
+   <div class="row"><div><label>Số lượng</label><input id="kqty" type="number" value="1" min="1"></div>
+   <div><label>Số ngày (trống = theo pack, 0 = vĩnh viễn)</label><input id="kdays" type="number" placeholder="theo pack"></div></div>
+   <div class="row"><div><label>Tiền tố (tuỳ chọn)</label><input id="kpre" placeholder="VIP"></div>
+   <div><label>Max thiết bị (0 = theo token)</label><input id="kmax" type="number" value="0"></div></div>
+   <label>Thư mục key</label><input id="kfolder" list="folders" placeholder="vd: Đợt 1, Đại lý A"><datalist id="folders"></datalist>
+   <label>Ghi chú</label><input id="knote" placeholder="Khách A...">
+   <button class="full" onclick="createKey()">⚡ Tạo key</button>
+   <div id="newkeys" class="tok hide"></div>
+  </div>
+  <div class="card"><h2>📂 Nhập file key vào thư mục</h2>
+   <label for="ifile" style="border:2px dashed var(--bd);border-radius:14px;padding:18px;text-align:center;cursor:pointer;font-size:13px;color:var(--mut)" id="drop">Bấm chọn file .txt / .csv hoặc kéo thả vào đây<input id="ifile" type="file" accept=".txt,.csv,text/plain" style="display:none" onchange="readFile(this.files[0])"></label>
+   <label>Hoặc dán danh sách key (mỗi dòng 1 key)</label><textarea id="itext" rows="4" style="width:100%;background:#0d0d1d;border:1px solid var(--bd);color:var(--tx);padding:11px;border-radius:12px;font-family:ui-monospace,monospace;font-size:12px"></textarea>
+   <div class="row"><div><label>Pack</label><select id="ipack"></select></div><div><label>Thư mục</label><input id="ifolder" list="folders" placeholder="Tên thư mục"></div></div>
+   <div class="row"><div><label>Số ngày (trống = theo pack)</label><input id="idays" type="number"></div><div><label>Max thiết bị</label><input id="imax" type="number" value="0"></div></div>
+   <button class="full" onclick="importKeys()">📥 Nhập key</button>
+  </div>
+  <div class="row" style="margin-bottom:10px"><select id="ffilter" onchange="renderKeys()"></select><button class="g" onclick="exportFolder()">⬇ Xuất thư mục (.txt)</button></div>
+  <input id="search" placeholder="🔍 Tìm key / UID / ghi chú" oninput="renderKeys()" style="margin-bottom:12px">
+  <div id="keys"></div>
+ </section>
+
+ <section id="t-packs" class="hide">
+  <div class="card"><h2>Thêm / sửa pack</h2>
+   <input id="pid" type="hidden">
+   <label>Tên pack</label><input id="pname" placeholder="Gói 15 ngày">
+   <label>Số ngày (0 = vĩnh viễn)</label><input id="pdays" type="number" value="7">
+   <button class="full" onclick="savePack()">Lưu pack</button>
+  </div><div id="packs"></div>
+ </section>
+
+ <section id="t-tokens" class="hide">
+  <div class="card"><h2>Tạo token API (gắn vào IPA)</h2>
+   <label>Tên app / cấu hình</label><input id="tname" placeholder="MyTweak v1">
+   <label>Pack được phép (không chọn = tất cả)</label><div class="chips" id="tpacks"></div>
+   <div class="row"><div><label>Max UID / key</label><input id="tmax" type="number" value="1"></div>
+   <div><label>Bắt buộc UID</label><select id="treq"><option value="1">Có</option><option value="0">Không</option></select></div></div>
+   <button class="full" onclick="createToken()">Tạo token</button>
+  </div><div id="tokens"></div>
+  <div class="card"><h2>API quản trị (tạo/quản lí key bằng code)</h2><div class="tok" id="apik" onclick="cp(this.textContent)"></div><p class="meta">Gửi header <b>x-api-key</b>. Xem file API.md để biết đầy đủ endpoint.</p><button class="y s" onclick="regenApi()">Tạo lại API key</button></div>
+  <div class="card"><h2>Cách gọi từ IPA</h2>
+   <div class="tok">POST <span id="ep"></span>/api/verify<br>{"token":"sk_...","key":"XXXX-XXXX-XXXX-XXXX","uid":"UDID/ID thiết bị"}</div>
+   <p class="meta">Trả về: ok, msg, pack, expires (ms), left (giây), ts, sig. sig = HMAC-SHA256(key|uid|expires|ts) — dùng để chống giả mạo response.</p></div>
+ </section>
+
+ <section id="t-tweak" class="hide">
+  <div class="card"><h2>Xuất tweak (.deb / .dylib) đã gắn token</h2>
+   <label>Token API cần gắn</label><select id="wtok"></select>
+   <label>Bundle ID của app CỦA BẠN (chỉ app này bị gắn màn nhập key)</label><input id="wbid" placeholder="com.ten.app">
+   <div class="row"><div><label>Tên tweak</label><input id="wname" value="KeyGate"></div>
+   <div><label>Package ID</label><input id="wpkg" value="com.example.keygate"></div></div>
+   <label>API URL (HTTPS)</label><input id="wapi">
+   <div class="tok" id="basest"></div>
+   <button class="full" onclick="exportDylib()">⚡ Xuất KeyGate.dylib (gắn sẵn token + URL)</button>
+   <div class="row" style="margin-top:12px"><div><label>Kiểu jailbreak (cho .deb)</label><select id="wscheme"><option value="0">Rootful (cũ)</option><option value="1">Rootless (Dopamine/Palera1n mới)</option></select></div><div style="display:flex;align-items:flex-end"><button class="full" style="margin-top:0" onclick="exportDeb()">📦 Xuất .deb</button></div></div>
+   <p class="meta">.deb cần Bundle ID (app bị gắn key) và chỉ cài trên máy jailbreak.</p>
+   <label style="margin-top:12px">Dylib gốc (build 1 lần từ project zip, tải lên đây)</label><input type="file" id="basef" accept=".dylib,application/octet-stream" onchange="uploadBase(this.files[0])">
+   <p class="meta">Sau khi có dylib gốc, mỗi lần chọn token + URL là xuất dylib ngay, không cần build lại. Dylib dùng để inject vào IPA bằng Esign/Sideloadly (không cần Bundle ID).</p>
+   <button class="full g" onclick="buildTweak()">📦 Xuất project (.zip)</button>
+   <p class="meta">Server không có Theos/iOS SDK nên không biên dịch trực tiếp. File zip chứa project đã điền sẵn token + URL + bundle ID và workflow GitHub Actions: upload lên repo GitHub, bấm Run workflow là ra <b>.deb</b> và <b>KeyGate.dylib</b> (xem README trong zip).</p>
+  </div></section>
+ <nav><button data-t="dash" class="on">📊<br>Tổng quan</button><button data-t="keys">🔑<br>Key</button><button data-t="packs">📦<br>Pack</button><button data-t="tokens">🧩<br>Token</button><button data-t="tweak">📦<br>Tweak</button></nav>
+</div>
+
+<script>
+let S=localStorage.sk||'',D={packs:[],keys:[],tokens:[],log:[]},selPacks=[];
+const $=id=>document.getElementById(id);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+async function api(p,b){const r=await fetch('/admin/api/'+p,{method:b?'POST':'GET',headers:{'x-session':S,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+ if(r.status===401){logout();throw 0}return r.json()}
+async function login(){const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+ const j=await r.json();if(!j.ok)return toast('Sai mật khẩu');S=j.session;localStorage.sk=S;start()}
+function logout(){localStorage.removeItem('sk');S='';$('app').classList.add('hide');$('login').classList.remove('hide')}
+async function start(){if(!S)return;try{await load();$('login').classList.add('hide');$('app').classList.remove('hide')}catch(e){}}
+async function load(){D=await api('data');render()}
+const fmt=t=>t?new Date(t).toLocaleString('vi-VN'):'—';
+const pn=id=>(D.packs.find(p=>p.id===id)||{name:id}).name;
+function render(){
+ const c=s=>D.keys.filter(k=>k.status===s).length;
+ $('stats').innerHTML=[['Tổng key',D.keys.length],['Đang dùng',c('active')],['Chưa kích hoạt',c('unused')],['Ban / hết hạn',c('banned')+c('expired')]].map(x=>'<div class="stat"><b class="grad">'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+ $('logs').innerHTML=D.log.map(l=>'• '+fmt(l.t)+' — '+l.m).join('<br>')||'Chưa có hoạt động';
+ const fl=[...new Set(D.keys.map(k=>k.folder).filter(Boolean))].sort(),cur=$('ffilter').value;
+ $('folders').innerHTML=fl.map(f=>'<option value="'+f+'">').join('');
+ $('ffilter').innerHTML='<option value="">📂 Tất cả thư mục ('+D.keys.length+')</option><option value="__none">Không thư mục</option>'+fl.map(f=>'<option value="'+f+'">'+f+' ('+D.keys.filter(k=>k.folder===f).length+')</option>').join('');$('ffilter').value=fl.includes(cur)||cur==='__none'?cur:'';
+ $('ipack').innerHTML=D.packs.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('');
+ $('kpack').innerHTML=D.packs.map(p=>'<option value="'+p.id+'">'+p.name+' ('+(p.days||'∞')+'d)</option>').join('');
+ $('packs').innerHTML=D.packs.map(p=>'<div class="item"><b>'+p.name+'</b><div class="meta">'+(p.days?p.days+' ngày':'Vĩnh viễn')+'</div><div class="acts"><button class="g s" onclick="editPack(\''+p.id+'\')">Sửa</button><button class="r s" onclick="delPack(\''+p.id+'\')">Xoá</button></div></div>').join('');
+ $('tpacks').innerHTML=D.packs.map(p=>'<span class="chip '+(selPacks.includes(p.id)?'on':'')+'" onclick="togPack(\''+p.id+'\')">'+p.name+'</span>').join('');
+ $('tokens').innerHTML=D.tokens.map(t=>'<div class="item"><span class="badge '+(t.active?'active':'banned')+'">'+(t.active?'BẬT':'TẮT')+'</span><b>'+t.name+'</b><div class="tok" onclick="cp(\''+t.token+'\')">'+t.token+'</div><div class="meta">Pack: '+(t.packs.length?t.packs.map(pn).join(', '):'Tất cả')+'<br>Max UID/key: '+t.maxDevices+' · Bắt buộc UID: '+(t.requireUid?'Có':'Không')+'</div><div class="acts"><button class="y s" onclick="togTok(\''+t.id+'\')">'+(t.active?'Tắt':'Bật')+'</button><button class="r s" onclick="delTok(\''+t.id+'\')">Xoá</button></div></div>').join('');
+ $('ep').textContent=location.origin;$('wtok').innerHTML=D.tokens.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('');if(!$('wapi').value)$('wapi').value=location.origin.replace('http:','https:')+'/api/verify';$('apik').textContent=D.apiKey||'';$('basest').textContent=D.hasBase?'Đã có dylib gốc trên server':'Chưa có dylib gốc';renderKeys()}
+function renderKeys(){const q=($('search').value||'').toLowerCase();
+ $('keys').innerHTML=D.keys.filter(k=>{const f=$('ffilter').value;return !f||(f==='__none'?!k.folder:k.folder===f)}).filter(k=>!q||(k.key+k.uids.join()+k.note+(k.folder||'')).toLowerCase().includes(q)).slice(0,200).map(k=>
+ '<div class="item"><span class="badge '+k.status+'">'+k.status.toUpperCase()+'</span><div class="key" onclick="cp(\''+k.key+'\')">'+k.key+'</div><div class="meta">'+pn(k.pack)+' · '+(k.days?k.days+' ngày':'∞')+(k.folder?' · 📂'+k.folder:'')+(k.note?' · '+k.note:'')+'<br>Hết hạn: '+(k.activatedAt?(k.expiresAt?fmt(k.expiresAt):'Vĩnh viễn'):'Chưa kích hoạt')+'<br>UID ('+k.uids.length+'): '+(k.uids.join(', ')||'—')+'</div><div class="acts">'+
+ (k.banned?'<button class="g s" onclick="act(\'key/unban\',\''+k.key+'\')">Unban</button>':'<button class="y s" onclick="act(\'key/ban\',\''+k.key+'\')">Ban</button>')+
+ '<button class="g s" onclick="act(\'key/resetuid\',\''+k.key+'\')">Reset UID</button><button class="g s" onclick="ext(\''+k.key+'\')">+Ngày</button><button class="r s" onclick="del(\''+k.key+'\')">Xoá</button></div></div>').join('')||'<p class="meta">Không có key</p>'}
+async function regenApi(){if(confirm('Tạo lại API key? Key cũ sẽ ngừng hoạt động')){await api('apikey/regen',{});load()}}
+function uploadBase(f){if(!f)return;const r=new FileReader();r.onload=async()=>{const j=await api('tweak/upload',{b64:r.result.split(',')[1]});toast(j.ok?'Đã tải dylib gốc':j.msg);load()};r.readAsDataURL(f)}
+async function exportDylib(){const r=await fetch('/admin/api/tweak/dylib',{method:'POST',headers:{'x-session':S,'Content-Type':'application/json'},body:JSON.stringify({tokenId:$('wtok').value,apiUrl:$('wapi').value.trim()})});
+ if(!r.ok){const j=await r.json().catch(()=>({}));return toast(j.msg||'Lỗi')}
+ const u=URL.createObjectURL(await r.blob()),l=document.createElement('a');l.href=u;l.download='KeyGate.dylib';l.click();toast('Đã xuất dylib')}
+async function exportDeb(){const r=await fetch('/admin/api/tweak/deb',{method:'POST',headers:{'x-session':S,'Content-Type':'application/json'},body:JSON.stringify({tokenId:$('wtok').value,bundleId:$('wbid').value.trim(),name:$('wname').value.trim(),pkgId:$('wpkg').value.trim(),apiUrl:$('wapi').value.trim(),rootless:$('wscheme').value==='1'})});
+ if(!r.ok){const j=await r.json().catch(()=>({}));return toast(j.msg||'Lỗi')}
+ const u=URL.createObjectURL(await r.blob()),l=document.createElement('a');l.href=u;l.download=$('wpkg').value.trim()+'_1.0.0.deb';l.click();toast('Đã xuất .deb')}
+async function buildTweak(){const r=await fetch('/admin/api/tweak/build',{method:'POST',headers:{'x-session':S,'Content-Type':'application/json'},body:JSON.stringify({tokenId:$('wtok').value,bundleId:$('wbid').value.trim(),name:$('wname').value.trim(),pkgId:$('wpkg').value.trim(),apiUrl:$('wapi').value.trim()})});
+ if(!r.ok){const j=await r.json().catch(()=>({}));return toast(j.msg||'Lỗi')}
+ const u=URL.createObjectURL(await r.blob()),l=document.createElement('a');l.href=u;l.download='KeyGateTweak.zip';l.click();toast('Đã xuất zip')}
+function readFile(f){if(!f)return;if(f.size>2e6)return toast('File quá lớn (>2MB)');const r=new FileReader();r.onload=()=>{$('itext').value=r.result;toast('Đã đọc file: '+f.name)};r.readAsText(f)}
+const dz=$('drop');['dragover','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();if(e==='drop')readFile(ev.dataTransfer.files[0])}));
+async function importKeys(){const r=await api('key/import',{text:$('itext').value,pack:$('ipack').value,folder:$('ifolder').value.trim(),days:$('idays').value,maxDevices:$('imax').value});
+ if(!r.ok)return toast(r.msg);$('itext').value='';alert('Đã nhập '+r.added+' key\nTrùng: '+r.dup+'\nSai định dạng: '+r.bad);load()}
+function exportFolder(){const f=$('ffilter').value;const ks=D.keys.filter(k=>!f||(f==='__none'?!k.folder:k.folder===f)).map(k=>k.key).join('\n');
+ if(!ks)return toast('Không có key');const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([ks],{type:'text/plain'}));l.download=(f&&f!=='__none'?f:'keys')+'.txt';l.click()}
+function cp(t){navigator.clipboard&&navigator.clipboard.writeText(t);toast('Đã copy')}
+async function act(p,key){await api(p,{key});toast('Xong');load()}
+async function del(key){if(confirm('Xoá key này?')){await act('key/delete',key)}}
+async function ext(key){const d=prompt('Cộng thêm bao nhiêu ngày?','7');if(d){await api('key/extend',{key,days:d});load()}}
+async function createKey(){const r=await api('key/create',{pack:$('kpack').value,qty:$('kqty').value,days:$('kdays').value,prefix:$('kpre').value,maxDevices:$('kmax').value,note:$('knote').value,folder:$('kfolder').value.trim()});
+ if(!r.ok)return toast(r.msg);$('newkeys').classList.remove('hide');$('newkeys').innerHTML=r.keys.join('<br>');cp(r.keys.join('\n'));load()}
+function editPack(id){const p=D.packs.find(x=>x.id===id);$('pid').value=id;$('pname').value=p.name;$('pdays').value=p.days;scrollTo(0,0)}
+async function savePack(){await api('pack/save',{id:$('pid').value,name:$('pname').value,days:$('pdays').value});$('pid').value='';$('pname').value='';toast('Đã lưu');load()}
+async function delPack(id){if(confirm('Xoá pack?')){await api('pack/delete',{id});load()}}
+function togPack(id){selPacks=selPacks.includes(id)?selPacks.filter(x=>x!==id):[...selPacks,id];render()}
+async function createToken(){await api('token/create',{name:$('tname').value,packs:selPacks,maxDevices:$('tmax').value,requireUid:$('treq').value==='1'});selPacks=[];toast('Đã tạo token');load()}
+async function togTok(id){const t=D.tokens.find(x=>x.id===id);await api('token/update',{...t,active:!t.active});load()}
+async function delTok(id){if(confirm('Xoá token? App dùng token này sẽ ngừng hoạt động')){await api('token/delete',{id});load()}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+ ['dash','keys','packs','tokens','tweak'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t))});
+start();
+</script></body></html>
